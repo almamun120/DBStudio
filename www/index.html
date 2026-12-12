@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><title>ডেটাবেস স্টুডিও</title>
+<meta name="claude:search" content="মোবাইলের জন্য Microsoft Access-এর মতো ডেটাবেস অ্যাপ। টেবিল তৈরি, রেকর্ড সম্পাদনা, SQL কুয়েরি, গ্রুপ রিপোর্ট, জাভাস্ক্রিপ্ট অ্যাকশন বাটন, CSV/JSON ইম্পোর্ট ও এক্সপোর্ট। পরিষ্কার নীল-সাদা মোবাইল ডিজাইন।">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1b1f24;--mu:#667085;--ac:#1f6feb;--bd:#dfe3e8;--rd:#d92d20;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1318;--card:#182029;--tx:#e8ecf1;--mu:#98a2b3;--ac:#5b9dff;--bd:#2a3440;--rd:#f97066}}
+:root[data-theme="dark"]{--bg:#0f1318;--card:#182029;--tx:#e8ecf1;--mu:#98a2b3;--ac:#5b9dff;--bd:#2a3440;--rd:#f97066}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,"Noto Sans Bengali","Kalpurush",sans-serif}
+header{padding:12px 16px;font-weight:700;font-size:17px;background:var(--card);border-bottom:1px solid var(--bd)}
+#main{flex:1;overflow:auto;padding:12px}
+#nav{display:flex;background:var(--card);border-top:1px solid var(--bd)}
+#nav button{flex:1;border:0;background:none;color:var(--mu);padding:12px 2px;font:inherit;font-size:13px}
+#nav button.on{color:var(--ac);font-weight:700;box-shadow:inset 0 2px var(--ac)}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+button{border:1px solid var(--bd);background:var(--card);padding:8px 12px;border-radius:8px}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}button.dng{color:var(--rd)}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--card);margin:4px 0 8px}
+input[type=checkbox]{width:auto}textarea{font-family:ui-monospace,monospace;font-size:13px}
+label{font-size:13px;color:var(--mu)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.chip{white-space:nowrap;border-radius:99px}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.sc{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{font-size:12px;color:var(--mu);background:var(--bg)}
+tr.tot td{font-weight:700;background:var(--bg)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}.card h3,.card h2{margin:0 0 6px}
+.mu{color:var(--mu);font-size:13px}.err{color:var(--rd);font-size:13px}
+pre{background:var(--bg);padding:10px;border-radius:8px;white-space:pre-wrap;font-size:13px;min-height:40px}
+#md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:flex-end;z-index:9}
+.box{background:var(--card);width:100%;max-height:88%;overflow:auto;padding:16px;border-radius:16px 16px 0 0}
+.gh td{font-weight:700;color:var(--ac);background:var(--bg)}.bw{display:flex;align-items:center;gap:6px;margin:3px 0}.bw span{width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bw i{height:12px;background:var(--ac);border-radius:4px}#nav button{padding:12px 0;font-size:12px}
+@media print{header,#nav,#main>*:not(#rep){display:none!important}html,body{height:auto}#main{overflow:visible}}
+</style></head><body>
+<header>📊 ডেটাবেস স্টুডিও</header><div id="main"></div><div id="nav"></div><div id="md"></div>
+<script>
+const K='dbstudio1',$=s=>document.querySelector(s),id=s=>document.getElementById(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=x=>typeof x=='number'?Math.round(x*100)/100:x;
+let db={tables:{},actions:[]},loaded=false,cur=null,tab='t',flt='';
+try{const s=localStorage.getItem(K);if(s){db=JSON.parse(s);loaded=true}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}sqSave()};
+let VJ=null;const T=n=>{if(n=='__j'&&VJ)return VJ;if(!db.tables[n])throw Error('টেবিল নেই: '+n);return db.tables[n]};
+const conv=(f,v)=>['number','currency','auto'].includes(f.t)?(v===''||v==null?'':Number(v)):f.t=='bool'?(v===true||v=='true'||v=='1'):(v??'');
+const api={
+ tables:()=>Object.keys(db.tables),
+ rows:n=>T(n).rows.map(r=>({...r})),
+ insert(n,o){const t=T(n),r={};t.fields.forEach(f=>{let v=o[f.n];if((v===undefined||v==='')&&f.def!==undefined&&f.def!=='')v=f.def;r[f.n]=f.t=='auto'?'':conv(f,v)});chk(t,r);t.fields.forEach(f=>{if(f.t=='auto'){const s=+f.step||1,a=t.an=t.an||{};a[f.n]=a[f.n]==null?(+f.start||1):a[f.n]+s;r[f.n]=a[f.n]}});t.id=(t.id||0)+1;r._id=t.id;t.rows.push(r);save();return r},
+ update(n,i,o){const t=T(n),r=t.rows.find(x=>x._id==i);if(!r)throw Error('রেকর্ড নেই');const c={...r};t.fields.forEach(f=>{if(f.n in o&&f.t!='auto')c[f.n]=conv(f,o[f.n])});chk(t,c);Object.assign(r,c);save();return r},
+ remove(n,i){const t=T(n);t.rows=t.rows.filter(x=>x._id!=i);save()},
+ query(sql){
+  const act=actq(sql);if(act)return act;VJ=null;sql=joinQ(sql);
+  const m=sql.trim().replace(/;$/,'').match(/^select\s+(.+?)\s+from\s+(\S+)(?:\s+where\s+(.+?))?(?:\s+order\s+by\s+(\S+)(?:\s+(asc|desc))?)?(?:\s+limit\s+(\d+))?$/i);
+  if(!m)throw Error('সিনট্যাক্স: SELECT কলাম FROM টেবিল [WHERE ..] [ORDER BY ..] [LIMIT n]');
+  const [,cols,tn,w,ob,dir,lim]=m,t=T(tn);let rows=t.rows;
+  if(w){const f=wf(w);rows=rows.filter(r=>f(r))}
+  if(ob)rows=[...rows].sort((a,b)=>(a[ob]>b[ob]?1:a[ob]<b[ob]?-1:0)*(/desc/i.test(dir||'')?-1:1));
+  if(lim)rows=rows.slice(0,+lim);
+  const ag=cols.trim().match(/^(count|sum|avg|min|max)\((\*|[^)]+)\)$/i);
+  if(ag){const f=ag[1].toLowerCase(),c=ag[2],v=rows.map(r=>r[c]).filter(x=>x!==''&&x!=null).map(Number),s=v.reduce((a,b)=>a+b,0);
+   const val=f=='count'?(c=='*'?rows.length:v.length):f=='sum'?s:f=='avg'?s/(v.length||1):f=='min'?Math.min(...v):Math.max(...v);
+   return{cols:[cols.trim()],rows:[{[cols.trim()]:fmt(val)}]}}
+  const cs=cols.trim()=='*'?t.fields.map(f=>f.n):cols.split(',').map(x=>x.trim());
+  return{cols:cs,rows}}
+};
+if(!loaded){db.tables['পণ্য']={fields:[{n:'নাম',t:'text'},{n:'দাম',t:'currency',req:true,rule:'v>=0'},{n:'পরিমাণ',t:'number'},{n:'স্টকে',t:'bool'}],rows:[],id:0};
+ [['চাল',65,50,true],['ডাল',120,30,true],['তেল',170,20,false],['চিনি',130,40,true]].forEach(a=>api.insert('পণ্য',{নাম:a[0],দাম:a[1],পরিমাণ:a[2],স্টকে:a[3]}));
+ db.actions.push({name:'মোট মূল্য',code:"const r=db.rows('পণ্য');\nlog('মোট মূল্য:',r.reduce((a,x)=>a+x.দাম*x.পরিমাণ,0));"});save()}
+
+const grid=(c,r,click,so)=>`<div class="sc"><table><tr>${c.map((x,k)=>`<th ${so?`onclick="sortBy(${k})"`:''}>${esc(x)}${so&&srt.c==x?(srt.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr>${r.map(w=>`<tr ${click?`onclick="editRow(${w._id}${click===true?'':`,'${click}'`})"`:''}>${c.map(x=>`<td>${esc(typeof w[x]=='boolean'?(w[x]?'✓':'✗'):fmt(w[x]))}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function modal(h,ok,label='সেভ'){const m=id('md');m.innerHTML=`<div class="box">${h}<div id="merr" class="err"></div><div class="bar"><button class="pri" id="mok">${label}</button><button onclick="mc()">বাতিল</button></div></div>`;m.style.display='flex';
+ id('mok').onclick=()=>{try{if(ok()!==false)mc()}catch(e){err(e.message)}}}
+const mc=()=>id('md').style.display='none',err=m=>{id('merr').textContent=m;return false};
+function render(){
+ id('nav').innerHTML=[['t','ডেটাশিট'],['f','ফর্ম'],['q','কুয়েরি'],['r','রিপোর্ট'],['s','ম্যাক্রো'],['d','ডেটা']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+ ({t:vT,f:vF,q:vQ,r:vR,s:vS,d:vD})[tab]()}
+const go=k=>{tab=k;render()};
+
+/* টেবিল */
+function vT(){const names=Object.keys(db.tables);if(!cur||!db.tables[cur])cur=names[0]||null;
+ let h='<div class="chips">'+names.map((n,i)=>`<button class="chip ${n==cur?'on':''}" onclick="cur=Object.keys(db.tables)[${i}];render()">${esc(n)}</button>`).join('')+'<button class="chip" onclick="newTable()">＋ নতুন</button></div>';
+ if(cur)h+=`<div class="bar"><button class="pri" onclick="editRow(null)">＋ রেকর্ড</button>${db.actions.map((a,i)=>`<button onclick="runAct(${i})">▶ ${esc(a.name)}</button>`).join('')}<button onclick="design()">✏ ডিজাইন</button><button onclick="rel()">🔗 সম্পর্ক</button><button class="dng" onclick="dropTable()">🗑 টেবিল</button></div><input id="flt" placeholder="খুঁজুন…" oninput="fl()" value="${esc(flt)}"><div id="grid"></div>`;
+ else h+='<p class="mu">কোনো টেবিল নেই। ＋ নতুন চাপুন।</p>';
+ id('main').innerHTML=h;fl()}
+function fl(){const e=id('flt');if(e)flt=e.value;const t=db.tables[cur];if(!t)return;const q=flt.toLowerCase();
+ const rows=t.rows.filter(r=>!q||t.fields.some(f=>String(r[f.n]).toLowerCase().includes(q)));if(srt.c)rows.sort((a,b)=>(a[srt.c]>b[srt.c]?1:a[srt.c]<b[srt.c]?-1:0)*srt.d);
+ id('grid').innerHTML=grid(t.fields.map(f=>f.n),rows,true,true)+`<p class="mu">${rows.length} রেকর্ড — সারিতে চাপলে সম্পাদনা</p>`}
+function newTable(){modal(`<h3>নতুন টেবিল</h3><label>টেবিলের নাম</label><input id="nn"><label>ফিল্ড (প্রতি লাইনে নাম:ধরন) — ধরন: text, memo, number, currency, date, bool</label><textarea id="nf" rows="5">নাম:text\nদাম:number</textarea>`,()=>{
+ const n=id('nn').value.trim().replace(/\s+/g,'_');if(!n||db.tables[n])return err('নাম ফাঁকা বা আগে থেকেই আছে');
+ const fields=id('nf').value.split(/\n|,/).map(x=>x.trim()).filter(Boolean).map(x=>{const[a,b]=x.split(':');return{n:a.trim().replace(/\s+/g,'_'),t:TY.includes((b||'').trim())?b.trim():'text'}});
+ if(!fields.length)return err('ফিল্ড দিন');db.tables[n]={fields,rows:[],id:0};cur=n;save();render()},'তৈরি করুন')}
+function dropTable(){modal(`<h3>"${esc(cur)}" টেবিল মুছবেন?</h3><p class="mu">সব রেকর্ড মুছে যাবে।</p>`,()=>{delete db.tables[cur];cur=null;save();render()},'মুছুন')}
+const TY=['text','memo','number','currency','auto','date','bool'],nmz=s=>s.trim().replace(/\s+/g,'_'),defs=t=>Object.fromEntries(t.fields.map(f=>[f.n,f.def]));
+let srt={c:'',d:1},ds=[],fi=0,ft='',nw=false;
+function sortBy(k){const c=db.tables[cur].fields[k].n;srt=srt.c==c?{c,d:-srt.d}:{c,d:1};fl()}
+function inp(f,k,v,p='f'){const a=`id="${p}${k}"`;
+ if(f.t=='auto')return`<input ${a} value="${esc(v??'অটো')}" disabled>`;
+ if(f.t=='bool')return`<br><input type="checkbox" ${a} ${v?'checked':''}><br>`;
+ if(f.lk){const[x,y]=f.lk.split('.'),o=db.tables[x]?[...new Set(db.tables[x].rows.map(r=>r[y]))]:[];return`<select ${a}><option></option>${o.map(z=>`<option ${z==v?'selected':''}>${esc(z)}</option>`).join('')}</select>`}
+ if(f.t=='memo')return`<textarea ${a} rows="3">${esc(v??'')}</textarea>`;
+ return`<input ${a} type="${f.t=='date'?'date':f.t=='text'?'text':'number'}" step="any" value="${esc(v??'')}">`}
+const rdv=(t,p='f')=>{const o={};t.fields.forEach((f,k)=>{const e=id(p+k);o[f.n]=f.t=='bool'?e.checked:e.value});return o};
+const flds=(t,r,p)=>t.fields.map((f,k)=>`<label>${esc(f.n)}${f.req?' *':''}</label>`+inp(f,k,r[f.n],p)).join('');
+let etn='';
+function editRow(i,tn,pre){tn=tn||cur;etn=tn;const t=db.tables[tn],r=i==null?{...defs(t),...pre}:t.rows.find(x=>x._id==i);
+ modal(`<h3>${i==null?'নতুন রেকর্ড':'রেকর্ড #'+i}</h3>`+flds(t,r,'m')+(i!=null?`<button class="dng" onclick="api.remove(etn,${i});mc();render()">🗑 রেকর্ড মুছুন</button>`:''),()=>{const o=rdv(t,'m');i==null?api.insert(tn,o):api.update(tn,i,o);render()})}
+/* ডিজাইন ভিউ */
+function design(){ds=db.tables[cur].fields.map(f=>({...f,o:f.n}));dz()}
+const addF=()=>{ds.push({n:'ফিল্ড'+(ds.length+1),t:'text',o:''});dz()};
+function dz(){modal(`<h3>ডিজাইন ভিউ: ${esc(cur)}</h3>`+ds.map((f,i)=>`<div class="card"><div class="bar"><input style="flex:2;margin:0" value="${esc(f.n)}" onchange="ds[${i}].n=nmz(this.value)"><select style="flex:1;margin:0" onchange="ds[${i}].t=this.value;dz()">${TY.map(x=>`<option ${x==f.t?'selected':''}>${x}</option>`).join('')}</select><button class="dng" onclick="ds.splice(${i},1);dz()">✕</button></div><label><input type="checkbox" style="width:auto" ${f.req?'checked':''} onchange="ds[${i}].req=this.checked"> আবশ্যক</label>${f.t=='auto'?`<input type="number" placeholder="শুরু" value="${f.start??1}" onchange="ds[${i}].start=this.value"><input type="number" placeholder="ধাপ" value="${f.step??1}" onchange="ds[${i}].step=this.value">`:''}<input placeholder="ডিফল্ট মান" value="${esc(f.def??'')}" onchange="ds[${i}].def=this.value"><input placeholder="ভ্যালিডেশন, যেমন v>0" value="${esc(f.rule??'')}" onchange="ds[${i}].rule=this.value"><input placeholder="লুকআপ: টেবিল.ফিল্ড" value="${esc(f.lk??'')}" onchange="ds[${i}].lk=this.value.trim()"></div>`).join('')+'<button onclick="addF()">＋ ফিল্ড</button>',saveD)}
+function saveD(){const nm=ds.map(f=>f.n);if(!ds.length||ds.some(f=>!f.n)||new Set(nm).size<nm.length)return err('ফিল্ডের নাম ফাঁকা বা একই');
+ const t=db.tables[cur];t.rows=t.rows.map(r=>{const w={_id:r._id};ds.forEach(f=>{w[f.n]=conv(f,f.o?r[f.o]:f.def)});return w});t.fields=ds.map(({o,...f})=>f);ds.filter(f=>f.t=='auto').forEach(f=>{const s=+f.step||1;let v=Math.max((+f.start||1)-s,...t.rows.map(r=>r[f.n]===''?-1e18:+r[f.n]));t.rows.forEach(r=>{if(r[f.n]==='')r[f.n]=v+=s});(t.an=t.an||{})[f.n]=v});save();render()}
+function chk(t,r){t.fields.forEach(f=>{if(f.req&&(r[f.n]===''||r[f.n]==null))throw Error(f.n+' আবশ্যক');
+ if(f.rule&&r[f.n]!==''){let ok;try{ok=new Function('r','v','with(r){return '+f.rule+'}')(r,r[f.n])}catch(e){throw Error('ভ্যালিডেশন ত্রুটি: '+f.n)}if(!ok)throw Error(f.n+': ভ্যালিডেশন রুল মেলেনি ('+f.rule+')')}})}
+/* ফর্ম ভিউ */
+function vF(){const ns=Object.keys(db.tables);if(!ft||!db.tables[ft])ft=ns[0]||'';const t=db.tables[ft];if(!t){id('main').innerHTML='<p class="mu">আগে টেবিল বানান।</p>';return}
+ const n=t.rows.length;if(fi>=n)fi=n-1;if(fi<0)fi=0;const r=nw?defs(t):n?t.rows[fi]:defs(t);
+ id('main').innerHTML=`<select onchange="ft=this.value;fi=0;nw=false;vF()">${ns.map(x=>`<option ${x==ft?'selected':''}>${esc(x)}</option>`).join('')}</select><div class="bar" style="justify-content:space-between"><button onclick="fi=0;nw=false;vF()">⏮</button><button onclick="fi--;nw=false;vF()">◀</button><b>${nw?'নতুন':(n?fi+1:0)+' / '+n}</b><button onclick="fi++;nw=false;vF()">▶</button><button onclick="fi=1e9;nw=false;vF()">⏭</button></div><div class="card">${flds(t,r)}<div id="ferr" class="err"></div><div class="bar"><button class="pri" onclick="fsave()">💾 সেভ</button><button onclick="nw=true;vF()">＋ নতুন</button>${!nw&&n?'<button class="dng" onclick="fdel()">🗑</button>':''}</div></div>${subHtml(t,r)}`}
+function fsave(){const t=db.tables[ft];try{const o=rdv(t);if(nw||!t.rows.length){api.insert(ft,o);nw=false;fi=1e9}else api.update(ft,t.rows[fi]._id,o);vF()}catch(e){id('ferr').textContent=e.message}}
+function fdel(){const t=db.tables[ft],r=t.rows[fi];modal('<h3>এই রেকর্ড মুছবেন?</h3>',()=>{api.remove(ft,r._id);vF()},'মুছুন')}
+
+/* স্ক্রিপ্ট ইঞ্জিন */
+const AF=Object.getPrototypeOf(async function(){}).constructor;
+async function exec(code){const out=[],log=(...a)=>out.push(a.map(x=>typeof x=='object'?JSON.stringify(x):String(x)).join(' '));
+ try{const r=await new AF('db','log',code)(api,log);if(r!==undefined)log('→',r)}catch(e){log('⚠ '+e.message)}save();return out.join('\n')}
+async function runAct(i){const o=await exec(db.actions[i].code);modal(`<h3>${esc(db.actions[i].name)}</h3><pre>${esc(o||'সম্পন্ন ✓')}</pre>`,()=>{},'ঠিক আছে');render()}
+
+/* কুয়েরি */
+const wf=w=>{const e=w.replace(/<>|!=/g,'!==').replace(/([^<>!=])=(?!=)/g,'$1==').replace(/\band\b/gi,'&&').replace(/\bor\b/gi,'||').replace(/(\S+)\s+like\s+'([^']*)'/gi,(m,c,p)=>'/^'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/%/g,'.*').replace(/_/g,'.')+'$/i.test(String('+c+'))');const f=new Function('r','with(r){return '+e+'}');return r=>f(r)};
+function joinQ(sql){const m=sql.match(/from\s+(\S+)((?:\s+(?:inner\s+|left\s+)?join\s+\S+\s+on\s+\S+\s*=\s*\S+)+)/i);if(!m)return sql;
+ const jr=[...m[2].matchAll(/(inner\s+|left\s+)?join\s+(\S+)\s+on\s+(\S+)\s*=\s*(\S+)/gi)],tn=[m[1]];let cr=T(m[1]).rows.map(r=>({[m[1]]:r}));
+ jr.forEach(j=>{const b=j[2],lf=/left/i.test(j[1]||''),nx=[];tn.push(b);
+  cr.forEach(o=>{const hit=T(b).rows.filter(br=>{const x={...o,[b]:br},g=e=>{const[a,c]=e.split('.');return x[a]?.[c]};return g(j[3])==g(j[4])});hit.forEach(br=>nx.push({...o,[b]:br}));if(!hit.length&&lf)nx.push({...o,[b]:{}})});cr=nx});
+ const fields=[];tn.forEach(t=>T(t).fields.forEach(f=>fields.push({n:t+'.'+f.n,t:f.t,b:f.n})));
+ VJ={fields,rows:cr.map((o,i)=>{const r={_id:i+1,...o};fields.forEach(f=>{const v=o[f.n.split('.')[0]][f.b];r[f.n]=v===undefined?'':v;if(!(f.b in r))r[f.b]=r[f.n]});return r})};return sql.replace(m[0],'from __j')}
+const RES=m=>({cols:['ফলাফল'],rows:[{'ফলাফল':m}]});
+function actq(sql){const a=sql.trim().replace(/;$/,'');let x;
+ if(x=a.match(/^transform\s+(count|sum|avg|min|max)\((\*|[^)]+)\)\s+select\s+(\S+)\s+from\s+(\S+)(?:\s+where\s+(.+?))?\s+pivot\s+(\S+)$/i)){const[,fn,c,rf,tn,w,pf]=x,t=T(tn),rs=w?t.rows.filter(wf(w)):t.rows,ag=g=>{const v=g.map(r=>r[c]).filter(z=>z!==''&&z!=null).map(Number),sm=v.reduce((p,q)=>p+q,0),f=fn.toLowerCase(),z=f=='count'?(c=='*'?g.length:v.length):f=='sum'?sm:f=='avg'?sm/(v.length||1):f=='min'?Math.min(...v):Math.max(...v);return isFinite(z)?fmt(z):''},pc=[...new Set(rs.map(r=>String(r[pf])))].sort();
+  return{cols:[rf,...pc,'মোট'],rows:[...new Set(rs.map(r=>String(r[rf])))].sort().map(k=>{const g=rs.filter(r=>String(r[rf])==k),o={[rf]:k};pc.forEach(q=>o[q]=ag(g.filter(r=>String(r[pf])==q)));o['মোট']=ag(g);return o})}}
+ if(x=a.match(/^update\s+(\S+)\s+set\s+(.+?)(?:\s+where\s+(.+))?$/i)){const f=x[3]?wf(x[3]):()=>1,as=[...x[2].matchAll(/([^\s=,]+)\s*=\s*('[^']*'|"[^"]*"|[^,]+)/g)],rs=T(x[1]).rows.filter(f);rs.forEach(r=>{const o={};as.forEach(m=>o[m[1]]=new Function('r','with(r){return '+m[2]+'}')(r));api.update(x[1],r._id,o)});return RES(rs.length+' রেকর্ড আপডেট হয়েছে')}
+ if(x=a.match(/^delete\s+from\s+(\S+)(?:\s+where\s+(.+))?$/i)){const f=x[2]?wf(x[2]):()=>1,rs=T(x[1]).rows.filter(f);rs.forEach(r=>api.remove(x[1],r._id));return RES(rs.length+' রেকর্ড মুছেছে')}
+ if(x=a.match(/^insert\s+into\s+(\S+)\s*\(([^)]+)\)\s*values\s*\((.+)\)$/i)){const c=x[2].split(',').map(s=>s.trim()),v=new Function('return ['+x[3]+']')(),o={};c.forEach((k,i)=>o[k]=v[i]);api.insert(x[1],o);return RES('১টি রেকর্ড যোগ হয়েছে')}}
+function src(n){if(n.startsWith('Q:')){const q=(db.queries||[]).find(x=>x.name==n.slice(2)),r=api.query(q.sql);return{fields:r.cols.map(c=>({n:c,t:r.rows.length&&r.rows.every(w=>typeof w[c]=='number')?'number':'text'})),rows:r.rows}}return db.tables[n]}
+let qm="",qs="SELECT * FROM পণ্য WHERE দাম > 100 ORDER BY দাম DESC";
+function vQ(){const Q=db.queries=db.queries||[];id('main').innerHTML=`<select id="qm"><option value="">⚙ লোকাল ইঞ্জিন</option><option value="sqlite" ${qm=='sqlite'?'selected':''}>🗄 নেটিভ SQLite (শুধু SELECT)</option><option value="mysql" ${qm=='mysql'?'selected':''}>🐬 MySQL গেটওয়ে</option></select><label>SQL</label><textarea id="qs" rows="4">${esc(qs)}</textarea><div class="bar"><button class="pri" onclick="runQ()">▶ চালান</button></div><div id="qo"></div><div class="card"><h3>সেভ করা কুয়েরি</h3><input id="qn" placeholder="কুয়েরির নাম"><button onclick="saveQ()">সেভ</button>${Q.map((q,i)=>`<p>🔎 <b>${esc(q.name)}</b> <button onclick="qs=db.queries[${i}].sql;vQ();runQ()">▶</button> <button class="dng" onclick="db.queries.splice(${i},1);save();vQ()">✕</button></p>`).join('')}</div><p class="mu">JOIN: SELECT * FROM a JOIN b ON a.x=b.y (INNER/LEFT) • ক্রসট্যাব: TRANSFORM SUM(দাম) SELECT নাম FROM t PIVOT কলাম • SELECT (COUNT/SUM/AVG/MIN/MAX, WHERE, LIKE '%ক%', ORDER BY, LIMIT) এবং অ্যাকশন কুয়েরি: UPDATE t SET a=১ WHERE …; DELETE FROM t WHERE …; INSERT INTO t (a,b) VALUES (…)</p>`}
+async function runQ(){qs=id('qs').value;qm=id('qm').value;try{const r=qm=='sqlite'?await runNative(qs):qm=='mysql'?await gcall('/sql',{sql:qs}):api.query(qs);id('qo').innerHTML=grid(r.cols,r.rows)+`<p class="mu">${r.rows.length} সারি</p>`}catch(e){id('qo').innerHTML='<div class="err">'+esc(e.message)+'</div>'}}
+function saveQ(){qs=id('qs').value;const n=id('qn').value.trim();if(!n)return;db.queries.push({name:n,sql:qs});save();vQ()}
+
+/* রিপোর্ট */
+let rp={t:'',g:'',s:'',d:true,title:''};
+function vR(){const ns=[...Object.keys(db.tables),...(db.queries||[]).map(q=>'Q:'+q.name)];if(!rp.t||!ns.includes(rp.t))rp.t=ns[0]||'';let t;try{t=src(rp.t)}catch(e){}
+ const fo=v=>t?t.fields.map(f=>`<option ${f.n==v?'selected':''}>${esc(f.n)}</option>`).join(''):'';
+ id('main').innerHTML=`<label>উৎস (টেবিল / কুয়েরি)</label><select onchange="rp.t=this.value;rp.g=rp.s='';vR()">${ns.map(n=>`<option value="${esc(n)}" ${n==rp.t?'selected':''}>${esc(n.replace(/^Q:/,'🔎 '))}</option>`).join('')}</select><label>গ্রুপ</label><select onchange="rp.g=this.value;rrep()"><option value="">— নেই —</option>${fo(rp.g)}</select><label>সাজান</label><select onchange="rp.s=this.value;rrep()"><option value="">— নেই —</option>${fo(rp.s)}</select><label><input type="checkbox" style="width:auto" ${rp.d?'checked':''} onchange="rp.d=this.checked;rrep()"> বিস্তারিত সারি</label><br><label>শিরোনাম</label><input value="${esc(rp.title)}" oninput="rp.title=this.value;rrep()"><div class="bar"><button class="pri" onclick="repPDF()">📄 PDF</button><button onclick="repCSV()">⬇ CSV</button><button onclick="window.print()">🖨 প্রিন্ট</button></div><div id="rep"></div>`;rrep()}
+function rrep(){let t;try{t=src(rp.t)}catch(e){return id('rep').innerHTML='<div class="err">'+esc(e.message)+'</div>'}if(!t)return;
+ const fs=t.fields.map(f=>f.n),nums=t.fields.filter(f=>f.t=='number'||f.t=='currency').map(f=>f.n),rows=[...t.rows];
+ if(rp.s)rows.sort((a,b)=>a[rp.s]>b[rp.s]?1:a[rp.s]<b[rp.s]?-1:0);
+ const grp={};rows.forEach(r=>{const k=rp.g?String(r[rp.g]):'';(grp[k]=grp[k]||[]).push(r)});
+ const sum=(rs,c)=>rs.reduce((a,r)=>a+(Number(r[c])||0),0),td=(r,c='td')=>'<tr>'+r.map(x=>`<${c}>${esc(fmt(typeof x=='boolean'?(x?'✓':'✗'):x))}</${c}>`).join('')+'</tr>',
+ tot=(rs,l,cl)=>`<tr class="tot">`+fs.map((c,i)=>`<td>${nums.includes(c)?fmt(sum(rs,c)):i==0?l:''}</td>`).join('')+'</tr>';
+ let b='';Object.entries(grp).forEach(([k,rs])=>{if(rp.g)b+=`<tr class="gh"><td colspan="${fs.length}">${esc(rp.g)}: ${esc(k)} (${rs.length})</td></tr>`;if(rp.d)b+=rs.map(r=>td(fs.map(c=>r[c]))).join('');if(rp.g)b+=tot(rs,'উপমোট')});
+ b+=tot(rows,'মোট ('+rows.length+')');
+ let ch='';if(rp.g&&nums[0]){const e=Object.entries(grp).map(([k,rs])=>[k,sum(rs,nums[0])]),m=Math.max(...e.map(x=>x[1]),1);ch=`<p class="mu">${esc(nums[0])} — ${esc(rp.g)} অনুযায়ী</p>`+e.map(([k,v])=>`<div class="bw"><span>${esc(k)}</span><i style="width:${Math.max(2,v/m*55)}%"></i><b>${fmt(v)}</b></div>`).join('')}
+ id('rep').innerHTML=`<div class="card"><h2>${esc(rp.title||rp.t.replace(/^Q:/,'')+' রিপোর্ট')}</h2><p class="mu">${new Date().toLocaleDateString('bn-BD')}</p>${ch}<div class="sc"><table>${td(fs,'th')}${b}</table></div></div>`}
+
+/* স্ক্রিপ্ট ট্যাব */
+let sc="// API: db.tables(), db.rows(টেবিল), db.insert(টেবিল,{..}),\n// db.update(টেবিল,id,{..}), db.remove(টেবিল,id), db.query(sql)\nconst t=db.tables()[0];\nlog(t+' এ রেকর্ড:',db.rows(t).length);";
+function vS(){id('main').innerHTML=`<label>জাভাস্ক্রিপ্ট (async/await চলে)</label><textarea id="sc" rows="9">${esc(sc)}</textarea><div class="bar"><button class="pri" onclick="runS()">▶ চালান</button></div><pre id="so"></pre>
+<div class="card"><h3>অ্যাকশন বাটন</h3><input id="an" placeholder="বাটনের নাম"><button onclick="saveAct()">বাটন হিসেবে সেভ</button>${db.actions.map((a,i)=>`<p>▶ ${esc(a.name)} <button class="dng" onclick="db.actions.splice(${i},1);save();vS()">মুছুন</button> <button onclick="sc=db.actions[${i}].code;vS()">খুলুন</button></p>`).join('')}<p class="mu">সেভ করা বাটন "টেবিল" ট্যাবের উপরে দেখাবে।</p></div>`}
+async function runS(){sc=id('sc').value;id('so').textContent=await exec(sc)||'সম্পন্ন ✓'}
+function saveAct(){sc=id('sc').value;const n=id('an').value.trim();if(!n)return;db.actions.push({name:n,code:sc});save();vS()}
+
+/* ডেটা: ইম্পোর্ট/এক্সপোর্ট */
+function parseCSV(s){const rows=[];let r=[],c='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch=='"'){if(s[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(c);c=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&s[i+1]=='\n')i++;r.push(c);c='';rows.push(r);r=[]}else c+=ch}
+ if(c!==''||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(v=>v!==''))}
+const q1=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+const toCSV=t=>[t.fields.map(f=>q1(f.n)).join(','),...t.rows.map(r=>t.fields.map(f=>q1(r[f.n])).join(','))].join('\n');
+function vD(){const o=Object.keys(db.tables).map(n=>`<option>${esc(n)}</option>`).join('');
+ id('main').innerHTML=`<div class="card"><h3>এক্সপোর্ট</h3><select id="et"><option value="*">পুরো ডেটাবেস (JSON ব্যাকআপ)</option>${o}</select><select id="ef"><option>CSV</option><option>JSON</option></select><div class="bar"><button class="pri" onclick="doExp()">তৈরি করুন</button><button onclick="cp()">কপি</button><button onclick="expFile()">📤 ফাইল/শেয়ার</button></div><textarea id="eo" rows="5" readonly></textarea></div>
+<div class="card"><h3>ইম্পোর্ট</h3><input type="file" onchange="rf(this)" accept=".csv,.json,.txt"><textarea id="ii" rows="5" placeholder="CSV বা JSON পেস্ট করুন (CSV-র প্রথম লাইন = কলামের নাম)"></textarea><select id="it"><option value="">➕ নতুন টেবিল</option>${o}</select><input id="inn" placeholder="নতুন টেবিলের নাম"><div class="bar"><button class="pri" onclick="doImp()">ইম্পোর্ট</button></div><div id="im" class="mu"></div></div>
+<div class="card"><h3>MySQL গেটওয়ে (Node.js)</h3><input id="gu" placeholder="সার্ভার URL, যেমন http://192.168.0.5:3000" value="${esc(gw.url||'')}"><input id="gt" placeholder="টোকেন" value="${esc(gw.tok||'')}"><div class="bar"><button class="pri" onclick="gsync('push')">⬆ পুশ</button><button onclick="gsync('pull')">⬇ পুল</button></div><div id="gm" class="mu">${sqOK?'✅ নেটিভ SQLite সক্রিয়':'ℹ নেটিভ SQLite, ফাইল শেয়ার ও MySQL শুধু Android অ্যাপে চলে'}</div></div>`}
+function doExp(){const n=id('et').value,f=id('ef').value;let o;if(n=='*')o=JSON.stringify(db,null,1);else{const t=db.tables[n];o=f=='JSON'?JSON.stringify(t.rows.map(({_id,...r})=>r),null,1):toCSV(t)}id('eo').value=o}
+function cp(){const e=id('eo');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand('copy')}}
+function rf(e){const f=e.files[0];if(!f)return;const r=new FileReader();r.onload=()=>id('ii').value=r.result;r.readAsText(f)}
+function doImp(){const s=id('ii').value.trim();let msg;try{
+ if(!s)throw Error('ডেটা দিন');let j;try{j=JSON.parse(s)}catch(e){}
+ if(j&&j.tables){db=j;db.actions=db.actions||[];save();cur=null;msg='ব্যাকআপ রিস্টোর হয়েছে ✓'}
+ else{let hd,recs;
+  if(Array.isArray(j)){hd=[...new Set(j.flatMap(o=>Object.keys(o)))];recs=j.map(o=>hd.map(k=>o[k]??''))}
+  else{const c=parseCSV(s);hd=c[0].map(x=>x.trim());recs=c.slice(1)}
+  const nm=h=>h.replace(/\s+/g,'_');let tn=id('it').value;
+  if(!tn){tn=id('inn').value.trim().replace(/\s+/g,'_');if(!tn||db.tables[tn])throw Error('নতুন টেবিলের একটি অনন্য নাম দিন');
+   db.tables[tn]={fields:hd.map((h,k)=>({n:nm(h),t:recs.length&&recs.every(r=>r[k]!==''&&r[k]!=null&&!isNaN(r[k]))?'number':'text'})),rows:[],id:0}}
+  recs.forEach(r=>{const o={};hd.forEach((h,k)=>o[nm(h)]=r[k]);api.insert(tn,o)});cur=tn;msg=recs.length+' রেকর্ড ইম্পোর্ট হয়েছে → '+tn}
+ vD();id('im').textContent=msg}catch(e){id('im').innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+
+/* সম্পর্ক ডায়াগ্রাম */
+function rel(){const ns=Object.keys(db.tables),W=150,pos={},y=[0,0];let h='';
+ ns.forEach((n,i)=>{const c=i%2,t=db.tables[n],x=10+c*190,yy=y[c]+10,ht=28+t.fields.length*18;pos[n]={x,y:yy};y[c]=yy+ht;
+  h+=`<rect x="${x}" y="${yy}" width="${W}" height="${ht}" rx="6" style="fill:var(--card);stroke:var(--ac)"/><text x="${x+8}" y="${yy+18}" font-size="13" font-weight="700" style="fill:var(--ac)">${esc(n)}</text>`+t.fields.map((f,k)=>`<text x="${x+8}" y="${yy+38+k*18}" font-size="11" style="fill:var(--tx)">${f.lk?'🔗 ':''}${esc(f.n)}</text>`).join('')});
+ ns.forEach(n=>db.tables[n].fields.forEach((f,k)=>{if(!f.lk)return;const p=pos[n],q=pos[f.lk.split('.')[0]];if(!q)return;
+  const s=p.x==q.x?0:p.x<q.x?1:-1,x1=p.x+(s>=0?W:0),x2=q.x+(s>0?0:W),c1=x1+(s>=0?40:-40),c2=x2+(s>0?-40:40),y1=p.y+34+k*18,y2=q.y+14;
+  h+=`<path d="M${x1} ${y1}C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}" fill="none" style="stroke:var(--ac)"/><text x="${x1+(s>=0?4:-14)}" y="${y1-3}" font-size="12" style="fill:var(--ac)">∞</text><text x="${x2+(s>0?-12:4)}" y="${y2-3}" font-size="12" style="fill:var(--ac)">1</text>`}));
+ modal(`<h3>সম্পর্ক (Relationships)</h3><div class="sc"><svg viewBox="0 0 360 ${Math.max(...y,60)+10}" width="100%">${h}</svg></div><p class="mu">সম্পর্ক বানাতে ডিজাইন ভিউয়ে ফিল্ডের "লুকআপ" ঘরে টেবিল.ফিল্ড দিন। ১ = প্যারেন্ট, ∞ = চাইল্ড।</p>`,()=>{},'ঠিক আছে')}
+/* সাবফর্ম */
+let SUB=[];
+function subHtml(t,r){SUB=[];if(nw||!t.rows.length)return'';Object.entries(db.tables).forEach(([cn,ct])=>ct.fields.forEach(f=>{if(f.lk&&f.lk.split('.')[0]==ft){const pf=f.lk.split('.')[1];SUB.push([cn,f,pf,ct.rows.filter(x=>r[pf]!==''&&x[f.n]==r[pf])])}}));
+ return SUB.map(([cn,f,pf,rs],i)=>`<div class="card"><h3>↳ সাবফর্ম: ${esc(cn)}</h3>${grid(db.tables[cn].fields.map(z=>z.n),rs,cn)}<button onclick="subAdd(${i})">＋ যোগ</button></div>`).join('')}
+const subAdd=i=>{const[cn,f,pf]=SUB[i];editRow(null,cn,{[f.n]:db.tables[ft].rows[fi][pf]})};
+/* ফাইল সেভ/শেয়ার ও PDF */
+async function saveOut(name,mime,bytes){const P=window.Capacitor?.Plugins||{};
+ try{if(P.Filesystem&&P.Share){let b='';for(let i=0;i<bytes.length;i+=8192)b+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));const r=await P.Filesystem.writeFile({path:name,data:btoa(b),directory:'CACHE'});await P.Share.share({title:name,url:r.uri});return}}catch(e){}
+ const u=URL.createObjectURL(new Blob([bytes],{type:mime})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove()}
+const expFile=()=>{const j=id('et').value=='*'||id('ef').value=='JSON';saveOut('export.'+(j?'json':'csv'),'text/plain',new TextEncoder().encode((j?'':'\ufeff')+id('eo').value))};
+function mkPDF(imgs){const E=new TextEncoder(),parts=[],off=[];let len=0;const add=b=>{if(typeof b=='string')b=E.encode(b);parts.push(b);len+=b.length};
+ const obj=(n,body,st)=>{off[n]=len;add(`${n} 0 obj\n${body}\n`);if(st){add('stream\n');add(st);add('\nendstream\n')}add('endobj\n')},N=imgs.length;
+ add('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${N}/Kids[${imgs.map((_,i)=>`${3+i*3} 0 R`).join(' ')}]>>`);
+ imgs.forEach((im,i)=>{const p=3+i*3,c='q 595 0 0 842 0 0 cm /I Do Q';obj(p,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${p+2} 0 R>>>>/Contents ${p+1} 0 R>>`);obj(p+1,`<</Length ${c.length}>>`,c);obj(p+2,`<</Type/XObject/Subtype/Image/Width ${im.w}/Height ${im.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${im.b.length}>>`,im.b)});
+ const x=len;add(`xref\n0 ${3*N+3}\n0000000000 65535 f \n`);for(let n=1;n<=3*N+2;n++)add(String(off[n]).padStart(10,'0')+' 00000 n \n');
+ add(`trailer\n<</Size ${3*N+3}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);const o=new Uint8Array(len);let q=0;parts.forEach(b=>{o.set(b,q);q+=b.length});return o}
+const repRows=()=>[...document.querySelectorAll('#rep tr')].map(tr=>({c:[...tr.children].map(x=>x.textContent),k:tr.className||(tr.children[0].tagName=='TH'?'th':'')}));
+function repCSV(){saveOut('report.csv','text/csv',new TextEncoder().encode('\ufeff'+repRows().map(r=>r.c.map(q1).join(',')).join('\n')))}
+async function repPDF(){const rows=repRows(),title=document.querySelector('#rep h2').textContent,W=1240,H=1754,M=60,RH=42,per=Math.floor((H-2*M-100)/RH),F='"Noto Sans Bengali",sans-serif',pg=[];
+ for(let p=0,i=0;i<rows.length||p==0;p++){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.font='bold 34px '+F;x.fillText(title,M,M+30);x.font='20px '+F;x.fillStyle='#667085';x.fillText(new Date().toLocaleDateString('bn-BD')+'  •  পৃষ্ঠা '+(p+1),M,M+62);
+  let y=M+100;for(let n=0;n<per&&i<rows.length;n++,i++){const r=rows[i],cw=(W-2*M)/(r.k=='gh'?1:r.c.length);x.fillStyle=r.k=='th'?'#dbe6fd':r.k?'#f1f3f5':'#fff';x.fillRect(M,y,W-2*M,RH);x.strokeStyle='#d0d5dd';x.strokeRect(M,y,W-2*M,RH);x.fillStyle='#000';x.font=(r.k?'bold ':'')+'21px '+F;
+   r.c.forEach((t,j)=>{let s=t;while(s.length>1&&x.measureText(s).width>cw-16)s=s.slice(0,-1);x.fillText(s,M+j*cw+8,y+29)});y+=RH}pg.push(cv)}
+ const imgs=pg.map(cv=>{const d=atob(cv.toDataURL('image/jpeg',.85).split(',')[1]),b=new Uint8Array(d.length);for(let k=0;k<d.length;k++)b[k]=d.charCodeAt(k);return{w:W,h:H,b}});
+ await saveOut('report.pdf','application/pdf',mkPDF(imgs))}
+/* ব্যাকএন্ড: নেটিভ SQLite ও MySQL গেটওয়ে */
+var sqOK=false;const SQ=()=>window.Capacitor?.Plugins?.CapacitorSQLite,DBN='dbstudio',qi=x=>'"'+String(x).replace(/"/g,'""')+'"';
+async function sqInit(){try{const S=SQ();if(!S)return;await S.createConnection({database:DBN,version:1,encrypted:false,mode:'no-encryption'}).catch(()=>{});await S.open({database:DBN});await S.execute({database:DBN,statements:'CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v TEXT);'});sqOK=true;
+ const r=await S.query({database:DBN,statement:'SELECT v FROM kv WHERE k=?',values:[K]});if(r.values&&r.values.length){db=JSON.parse(r.values[0].v);db.queries=db.queries||[];db.actions=db.actions||[];render()}else sqSave()}catch(e){console.log(e)}}
+function sqSave(){if(sqOK)SQ().run({database:DBN,statement:'INSERT OR REPLACE INTO kv VALUES(?,?)',values:[K,JSON.stringify(db)]}).catch(()=>{})}
+async function mirror(){const S=SQ();for(const[n,t]of Object.entries(db.tables)){await S.execute({database:DBN,statements:`DROP TABLE IF EXISTS ${qi(n)};CREATE TABLE ${qi(n)}(_id INTEGER PRIMARY KEY,${t.fields.map(f=>qi(f.n)+' '+(['number','currency','auto'].includes(f.t)?'REAL':f.t=='bool'?'INTEGER':'TEXT')).join(',')});`});
+ for(const r of t.rows)await S.run({database:DBN,statement:`INSERT INTO ${qi(n)} VALUES(?${',?'.repeat(t.fields.length)})`,values:[r._id,...t.fields.map(f=>typeof r[f.n]=='boolean'?+r[f.n]:r[f.n])]})}}
+async function runNative(sql){if(!SQ()||!sqOK)throw Error('নেটিভ SQLite শুধু Android অ্যাপে চলে');if(!/^\s*select/i.test(sql))throw Error('নেটিভ মোডে শুধু SELECT চলে');await mirror();const r=await SQ().query({database:DBN,statement:sql,values:[]}),v=r.values||[];return{cols:v.length?Object.keys(v[0]):[],rows:v}}
+let gw={};try{gw=JSON.parse(localStorage.getItem(K+'gw'))||{}}catch(e){}
+async function gcall(path,body){if(!gw.url)throw Error('আগে ডেটা ট্যাবে সার্ভার URL দিন');const r=await fetch(gw.url.replace(/\/$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json','x-token':gw.tok||''},body:JSON.stringify(body||{})}),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j}
+async function gsync(m){gw={url:id('gu').value.trim(),tok:id('gt').value};try{localStorage.setItem(K+'gw',JSON.stringify(gw))}catch(e){}const g=id('gm');g.textContent='…';
+ try{if(m=='push'){await gcall('/push',{db});g.textContent='পুশ সম্পন্ন ✓ (MySQL-এ আসল টেবিল তৈরি হয়েছে)'}else{db=await gcall('/pull');db.queries=db.queries||[];db.actions=db.actions||[];save();g.textContent='পুল সম্পন্ন ✓'}}catch(e){g.innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+render();sqInit();
+</script></body></html>
